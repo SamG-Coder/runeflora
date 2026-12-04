@@ -139,7 +139,9 @@ impl ScriptMesh {
     ) -> Result<(), JsError> {
         self.budget()?;
         let pts: Vec<math::V3> = points
-            .chunks_exact(3)
+            .as_chunks::<3>()
+            .0
+            .iter()
             .map(|c| math::v3(c[0], c[1], c[2]))
             .collect();
         if pts.len() < 2 {
@@ -208,7 +210,12 @@ impl ScriptMesh {
         flip: bool,
     ) -> Result<(), JsError> {
         self.budget()?;
-        let prof: Vec<(f32, f32)> = profile.chunks_exact(2).map(|c| (c[0], c[1])).collect();
+        let prof: Vec<(f32, f32)> = profile
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .map(|c| (c[0], c[1]))
+            .collect();
         if prof.len() < 2 {
             return Err(JsError::new("lathe needs at least 2 profile points"));
         }

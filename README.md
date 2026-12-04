@@ -25,7 +25,7 @@
 | ᚱ **Rune Block materials** | Every material is a stack of blocks (`fill · gradient · noise · voronoi · bark · stripes · spots · leaf · petal · glyph · warp · tint`). The stack bakes to tileable albedo/alpha, normal, ORM, height and emission maps. |
 | 🧩 **Unity-style editor** | Hierarchy, Scene/Game views, Inspector, Project, Console. Includes Q/W/E/R gizmos, RMB fly-cam, prefabs with instances, drag-and-drop, undo/redo, Play mode with a Wind Zone, PCF shadows. |
 | 📦 **Export** | Models: **GLB · glTF · OBJ+MTL · PLY · STL**. Material packs: **Unity URP** (`.mat` + `.meta`) · **Godot 4** (`.tres`) · **generic PBR** (PNG + JSON recipe). |
-| 🤖 **In-browser MCP server** | 31 tools, 3 resources and 2 prompts, served by the page itself with no install. Available over JSON-RPC, `postMessage`, `BroadcastChannel` and WebMCP (`navigator.modelContext`). |
+| 🤖 **In-browser MCP server** | 32 tools, 3 resources and 2 prompts, served by the page itself with no install. Available over JSON-RPC, `postMessage`, `BroadcastChannel` and WebMCP (`navigator.modelContext`). |
 
 ## The MCP server runs in the browser
 
@@ -61,9 +61,9 @@ await RuneFlora.mcp.call('export_model', { format: 'glb', target: 'Sea Fan Coral
 ```
 
 <details>
-<summary><b>All 31 tools</b></summary>
+<summary><b>All 32 tools</b></summary>
 
-`runeflora_guide` · `get_schema` · `list_assets` · `get_asset` · `get_script_api` · `test_script` · `create_script` · `update_script` · `create_rune_material` · `update_rune_material` · `set_rune_block` · `create_plant_prefab` · `update_plant_prefab` · `delete_asset` · `list_scene` · `instantiate` · `scatter` · `update_object` · `delete_object` · `clear_scene` · `select` · `set_view` · `capture_view` · `render_asset_preview` · `export_model` · `export_material_pack` · `undo` · `redo` · `get_console` · `get_project` · `load_project`
+`runeflora_guide` · `get_schema` · `list_assets` · `get_asset` · `get_script_api` · `test_script` · `create_script` · `update_script` · `create_rune_material` · `update_rune_material` · `set_rune_block` · `create_plant_prefab` · `update_plant_prefab` · `delete_asset` · `list_scene` · `instantiate` · `scatter` · `update_object` · `delete_object` · `clear_scene` · `select` · `set_view` · `capture_view` · `render_asset_preview` · `export_model` · `export_material_pack` · `import_starter_pack` · `undo` · `redo` · `get_console` · `get_project` · `load_project`
 
 </details>
 
@@ -81,7 +81,11 @@ api.random/range/int/chance/pick/unit · api.noise · api.vec.* · api.log
 slots: bark | leaf | petal | detail    limits: 4 s per run, 3M vertices
 ```
 
-Starter scripts: **BambooGrove**, **SpiralAloe** and **RuneCrystalTree** (built-in tree combined with raw-geometry crystals).
+## Empty by default, with an optional Starter Pack
+
+New projects start **empty**: no assets, and a scene containing only a Main Camera and a Directional Light, like a new Unity scene. Build everything yourself, or let an AI build it over MCP.
+
+**Assets › Import Starter Pack** (or the MCP tool `import_starter_pack`) adds the example library: 15 prefabs, 22 Rune Materials, and 3 Plant Scripts (**BambooGrove**, **SpiralAloe**, **RuneCrystalTree**). **File › Load Sample Garden** also adds a demo scene.
 
 ## Running locally
 

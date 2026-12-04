@@ -130,8 +130,9 @@ export class UI {
     const sel = () => ed.selection;
     return {
       File: () => [
+        { label: 'New Project (Empty)', action: () => { if (confirm('Start a new empty project? The current project is replaced (save it first with Save Project As…).')) ed.newProject(); } },
         { label: 'New Scene', action: () => { ed.project.scene = ed.defaultScene(false); ed.selection = null; ed.commit('New Scene'); ['scene', 'selection', 'inspector'].forEach((e) => ed.emit(e)); } },
-        { label: 'Load Sample Garden', action: () => { ed.project.scene = ed.defaultScene(true); ed.selection = null; ed.commit('Load Sample'); ['scene', 'selection', 'inspector'].forEach((e) => ed.emit(e)); } },
+        { label: 'Load Sample Garden (imports Starter Pack)', action: () => ed.importStarterPack({ sampleScene: true }) },
         '-',
         { label: 'Open Project…', key: 'Ctrl+O', action: () => this.openFile('.json', (txt) => { ed.loadProject(JSON.parse(txt)); ed.log('info', 'Project opened.'); }) },
         { label: 'Save', key: 'Ctrl+S', action: () => this.saveLocal() },
@@ -147,7 +148,7 @@ export class UI {
           { label: 'Materials → Generic PBR pack', action: () => this.quickMat('generic') },
         ] },
         '-',
-        { label: 'Reset Library to Defaults', action: () => { if (confirm('Replace all materials and prefabs with the built-in library? Scene objects referencing removed assets become empty.')) { ed.project.materials = clone(ed.presets.materials); ed.project.prefabs = clone(ed.presets.prefabs); ed.commit('Reset Library'); ['assets', 'scene', 'inspector'].forEach((e) => ed.emit(e)); } } },
+        { label: 'Import Starter Pack', action: () => ed.importStarterPack() },
       ],
       Edit: () => [
         { label: `Undo ${ed.undoStack[ed.undoIndex]?.label || ''}`, key: 'Ctrl+Z', disabled: ed.undoIndex <= 0, action: () => ed.undo() },
@@ -168,6 +169,7 @@ export class UI {
           { label: 'Plant Script', action: () => { const sc = this.ed.createScript({}); this.pingAsset(sc.id); this.scriptEditor(sc.id); } },
           { label: 'Plant Prefab', sub: this.ed.schema.plant_kinds.map((k) => ({ label: KIND_LABEL[k], action: () => this.newPrefab(k) })) },
         ] },
+        { label: 'Import Starter Pack', action: () => this.ed.importStarterPack() },
         { label: 'Import Rune Recipe / Pack JSON…', action: () => this.importRecipe() },
         '-',
         { label: 'Duplicate Selected Asset', disabled: !['prefab', 'material'].includes(sel()?.kind), action: () => this.duplicateSel() },
@@ -896,6 +898,12 @@ export class UI {
       tile.addEventListener('dragstart', (e) => { e.dataTransfer.setData(it.type === 'prefab' ? 'text/runeflora-prefab' : 'text/runeflora-material', a.id); e.dataTransfer.effectAllowed = 'copy'; });
       tile.addEventListener('contextmenu', (e) => { e.preventDefault(); ed.select(it.type, a.id); this.assetContext(it.type, a, e.clientX, e.clientY); });
       this.gridEl.append(tile);
+    }
+    if (!q && !ed.prefabs.length && !ed.materials.length && !ed.scriptAssets.length && ['all', 'prefabs', 'materials', 'scripts'].includes(f)) {
+      this.gridEl.append(h('div', { style: { gridColumn: '1 / -1', color: 'var(--text-dim)', padding: '10px 4px', lineHeight: '1.7' } },
+        'This project is empty. Create assets with ', h('b', {}, '+'), ' (Rune Material, Plant Prefab, Plant Script) or let an AI build them over MCP. ',
+        h('button', { class: 'btn small', onclick: () => ed.importStarterPack() }, 'Import Starter Pack'), ' ',
+        h('button', { class: 'btn small', onclick: () => ed.importStarterPack({ sampleScene: true }) }, 'Load Sample Garden')));
     }
     this.pcount.textContent = `${ed.prefabs.length} prefabs · ${ed.materials.length} rune materials · ${ed.scriptAssets.length} scripts`;
   }

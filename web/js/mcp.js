@@ -141,6 +141,8 @@ export function createMCP(ed, ui) {
       } },
     { name: 'export_material_pack', description: 'Bake rune materials into an engine-ready pack (zip). format: unity (URP .mat + .meta) | godot (.tres) | generic (PNG maps + JSON). materials: "used", "all", or an array of ids/names.', inputSchema: { type: 'object', properties: { format: { type: 'string', enum: Object.keys(S.export_formats.materials) }, materials: { oneOf: [{ type: 'string' }, { type: 'array', items: { type: 'string' } }] }, size: { type: 'integer' }, download: { type: 'boolean' }, return_base64: { type: 'boolean' } } },
       run: async (a) => deliver(await ed.exportMaterials({ format: a.format || 'generic', materials: a.materials || 'used', size: a.size || 0 }), a) },
+    { name: 'import_starter_pack', description: 'Projects start empty. This adds the built-in example library (12 plant prefabs, 22 Rune Materials, 3 Plant Scripts) — useful as bases/templates. sample_scene:true also loads the sample garden scene.', inputSchema: { type: 'object', properties: { sample_scene: { type: 'boolean' } } },
+      run: (a) => ed.importStarterPack({ sampleScene: !!a.sample_scene }) },
     { name: 'undo', description: 'Undo the last change.', inputSchema: { type: 'object', properties: {} }, run: () => ({ undone: ed.undo(), now: ed.undoStack[ed.undoIndex]?.label }) },
     { name: 'redo', description: 'Redo.', inputSchema: { type: 'object', properties: {} }, run: () => ({ redone: ed.redo(), now: ed.undoStack[ed.undoIndex]?.label }) },
     { name: 'get_console', description: 'Read recent editor console messages (info/warn/error/mcp).', inputSchema: { type: 'object', properties: { limit: { type: 'integer' } } },
@@ -184,6 +186,7 @@ CONCEPTS
   Workflow: get_script_api → test_script → create_script {create_prefab:true} → capture_view → update_script.
 
 WORKFLOW
+0. New projects are EMPTY (only Main Camera + Directional Light). Build assets from scratch, or call import_starter_pack for ready-made bases.
 1. list_assets / get_schema to see what exists and valid ranges.
 2. create_rune_material for bark + leaf (start from get_asset on a similar built-in, tweak colours/runes).
 3. create_plant_prefab {kind, base, params, materials, instantiate:true}.

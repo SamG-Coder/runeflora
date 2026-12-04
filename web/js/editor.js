@@ -4,7 +4,8 @@ import { Renderer, M4, previewSphere, previewQuad } from './renderer.js';
 import { EXAMPLE_SCRIPTS, EXAMPLE_MATERIALS, EXAMPLE_PREFABS, SCRIPT_TEMPLATE } from './examples.js';
 
 export const clone = (o) => JSON.parse(JSON.stringify(o));
-const STORE = 'runeflora.project.v1';
+// v2: projects start empty (the starter library is an opt-in Starter Pack).
+const STORE = 'runeflora.project.v2';
 
 class WorkerPool {
   constructor(n) {
@@ -95,7 +96,7 @@ export class Editor {
     if (!restored) this.project = this.defaultProject();
     this.normalizeProject(this.project);
     this.commit('Open Project', { silent: true });
-    this.log('info', `RuneFlora ${W.version()} ready — Rust/WASM core loaded. ${restored ? 'Restored last session.' : 'Loaded sample garden.'}`);
+    this.log('info', `RuneFlora ${W.version()} ready — Rust/WASM core loaded. ${restored ? 'Restored last session.' : 'New empty project — Assets › Import Starter Pack adds example plants, materials and scripts.'}`);
   }
 
   // ---------------------------------------------------------------- events
@@ -114,16 +115,34 @@ export class Editor {
   uid(prefix) { return prefix + '_' + Math.random().toString(36).slice(2, 9); }
 
   defaultProject() {
-    return { name: 'RuneFlora Project', materials: clone(this.presets.materials), prefabs: clone(this.presets.prefabs), scripts: clone(this.presets.scripts), scene: this.defaultScene(true) };
+    return { name: 'RuneFlora Project', materials: [], prefabs: [], scripts: [], scene: this.defaultScene(false) };
+  }
+
+  /** Add the built-in example library (materials, prefabs, scripts); optionally the sample garden scene. */
+  importStarterPack({ sampleScene = false } = {}) {
+    const n = { materials: 0, prefabs: 0, scripts: 0 };
+    for (const m of this.presets.materials) if (!this.material(m.id)) { this.materials.push(clone(m)); n.materials++; }
+    for (const p of this.presets.prefabs) if (!this.prefab(p.id)) { this.prefabs.push(clone(p)); n.prefabs++; }
+    for (const sc of this.presets.scripts) if (!this.script(sc.id)) { this.scriptAssets.push(clone(sc)); n.scripts++; }
+    if (sampleScene) { this.project.scene = this.defaultScene(true); this.selection = null; }
+    this.commit(sampleScene ? 'Load Sample Garden' : 'Import Starter Pack');
+    ['assets', 'scene', 'selection', 'inspector'].forEach((e) => this.emit(e));
+    this.log('info', `Starter Pack: +${n.prefabs} prefabs, +${n.materials} materials, +${n.scripts} scripts${sampleScene ? ', sample garden scene' : ''}.`);
+    return n;
+  }
+
+  newProject() {
+    this.project = this.normalizeProject(this.defaultProject()); this.selection = null;
+    this.commit('New Project'); ['assets', 'scene', 'selection', 'inspector'].forEach((e) => this.emit(e));
   }
 
   defaultScene(sample) {
     const objs = [
       { id: 'obj_camera', name: 'Main Camera', type: 'camera', parent: null, active: true, position: [0, 2.2, 15], rotation: [6, 180, 0], scale: [1, 1, 1], camera: { fov: 55 } },
       { id: 'obj_light', name: 'Directional Light', type: 'light', parent: null, active: true, position: [0, 6, 0], rotation: [50, -30, 0], scale: [1, 1, 1], light: { color: [1, 0.96, 0.88], intensity: 1 } },
-      { id: 'obj_wind', name: 'Wind Zone', type: 'wind', parent: null, active: true, position: [3, 4, 3], rotation: [0, 0, 0], scale: [1, 1, 1], wind: { main: 0.6, turbulence: 0.4 } },
     ];
     if (!sample) return { name: 'SampleScene', objects: objs };
+    objs.push({ id: 'obj_wind', name: 'Wind Zone', type: 'wind', parent: null, active: true, position: [3, 4, 3], rotation: [0, 0, 0], scale: [1, 1, 1], wind: { main: 0.6, turbulence: 0.4 } });
     const P = (prefab, name, pos, rotY = 0, s = 1, parent = null) => ({ id: this.uid('obj'), name, type: 'plant', prefab, parent, active: true, position: pos, rotation: [0, rotY, 0], scale: [s, s, s] });
     objs.push(
       P('pf_oak', 'Oak Tree', [0, 0, 0], 20),
@@ -213,12 +232,7 @@ export class Editor {
       for (const [k, v] of Object.entries(S.material_defaults)) if (k !== 'blocks' && m[k] === undefined) m[k] = clone(v);
       m.blocks = (m.blocks || []).map((b) => this.normBlock(b));
     }
-    if (!Array.isArray(p.scripts)) {
-      // Older projects: bring in the starter scripts and the assets they use.
-      p.scripts = clone(EXAMPLE_SCRIPTS);
-      for (const m of EXAMPLE_MATERIALS) if (!p.materials.some((x) => x.id === m.id)) p.materials.push(Object.assign(clone(S.material_defaults), clone(m), { blocks: m.blocks.map((b) => this.normBlock(b)) }));
-      for (const pf of EXAMPLE_PREFABS) if (!p.prefabs.some((x) => x.id === pf.id)) p.prefabs.push(clone(pf));
-    }
+    if (!Array.isArray(p.scripts)) p.scripts = [];
     for (const pf of p.prefabs) {
       pf.params = Object.assign(clone(S.plant_defaults), pf.params || {}); pf.materials ||= {};
       if (pf.params.kind === 'script') pf.script_params ||= {};
@@ -283,19 +297,19 @@ export class Editor {
 
   createPrefab(data = {}) {
     const kind = data.kind || data.params?.kind || 'tree';
-    const base = data.base ? this.resolveAsset(data.base, 'prefab') : this.prefabs.find((p) => p.params.kind === kind);
+    const base = data.base ? this.resolveAsset(data.base, 'prefab') : (this.prefabs.find((p) => p.params.kind === kind) || this.presets.prefabs.find((p) => p.params.kind === kind));
     const p = {
       id: this.uid('pf'),
       name: this.uniqueName(data.name || `New ${kind[0].toUpperCase() + kind.slice(1)}`, this.prefabs),
       params: Object.assign(clone(this.schema.plant_defaults), base ? clone(base.params) : {}, { kind }, clone(data.params || {})),
-      materials: Object.assign({}, base ? clone(base.materials) : {}, clone(data.materials || {})),
+      materials: Object.assign({}, base ? Object.fromEntries(Object.entries(base.materials).filter(([, id]) => this.material(id))) : {}, clone(data.materials || {})),
     };
     if (kind === 'script') {
       const sc = this.resolveAsset(data.script || base?.script, 'script') || this.scriptAssets[0];
       if (!sc) throw new Error('No Plant Script to use — create one with create_script first');
       p.script = sc.id;
-      p.script_params = Object.assign({}, data.script ? {} : clone(base?.script_params || {}), clone(data.script_params || {}));
-      if (!data.materials && !base) p.materials = { bark: 'mat_oak_bark', leaf: 'mat_oak_leaf' };
+      p.script_params = Object.assign({}, sc.id === base?.script ? clone(base.script_params || {}) : {}, clone(data.script_params || {}));
+
     }
     this.prefabs.push(p);
     this.commit(`Create ${p.name}`); this.emit('assets');
