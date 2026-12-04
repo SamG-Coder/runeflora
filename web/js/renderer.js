@@ -111,7 +111,9 @@ float shadow(vec3 p, vec3 n){
 vec3 aces(vec3 x){ return clamp((x*(2.51*x+0.03))/(x*(2.43*x+0.59)+0.14), 0.0, 1.0); }
 void main(){
   vec4 alb = texture(uAlb, vUv);
-  if (uCutout > 0.0 && alb.a < uCutout * 0.6) discard;
+  // Sharpened alpha test: crisp cutouts at any mip level, anti-aliased via alpha-to-coverage.
+  float cov = 1.0;
+  if (uCutout > 0.0) { cov = clamp((alb.a - uCutout) / max(fwidth(alb.a), 1e-4) + 0.5, 0.0, 1.0); if (cov <= 0.01) discard; }
   vec3 Ng = normalize(vNrm);
   if (!gl_FrontFacing && uFoliage < 0.5) Ng = -Ng;
   vec3 tn = texture(uNrm, vUv).xyz * 2.0 - 1.0; tn.y = -tn.y;
@@ -139,7 +141,7 @@ void main(){
   else if (uDebug > 1.5) col = pow(N * 0.5 + 0.5, vec3(2.2));
   float fog = 1.0 - exp(-uFogDensity * length(uCam - vWorld));
   col = mix(col, uFogCol, fog);
-  outColor = vec4(pow(aces(col), vec3(1.0/2.2)), 1.0);
+  outColor = vec4(pow(aces(col), vec3(1.0/2.2)), cov);
 }`;
 
 const FS_DEPTH = `#version 300 es
